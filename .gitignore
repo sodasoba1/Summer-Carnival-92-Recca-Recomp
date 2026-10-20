@@ -1,0 +1,36 @@
+# Build output
+/build/
+/build-*/
+/dist/
+/launcher/build/
+/out/
+/CMakeFiles/
+/CMakeCache.txt
+
+# Local launcher state
+/launcher.ini
+
+# Test and diagnostic output
+/test-runs/
+*.log
+/*.png
+!/docs/*.png
+
+# Visual Studio and editor state
+.vs/
+*.user
+*.suo
+*.VC.db
+*.VC.opendb
+
+# Generated ROM-derived sources (never commit)
+/game_cyc*.c
+/build*/**/game_cyc*.c
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Release-only binaries
+/ReccaLauncher.exe
+/SHA256SUMS.txt

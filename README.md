@@ -1,107 +1,203 @@
-# Summer Carnival '92: Recca — NES Recompilation
+# Summer Carnival '92: RECCA — native Windows x64 recompilation
 
-**An experimental native Windows recompilation project for the Famicom shoot-'em-up _Summer Carnival '92: Recca_.**
+A source release of a native Windows x64 recompilation of **Summer Carnival '92: RECCA**
+(Summer Carnival '92 烈火, Naxat Soft, 1992), built with the
+[NESRecomp](https://github.com/mstan/NESRecomp) cycle backend.
 
-> **Status: Work in progress.** The repository currently contains licensing material; no public source build, playable Windows executable, or ROM launcher is available yet. This README describes the project goals and the upstream NESRecomp workflow, not features that have been verified in this repository.
+> **This package does not contain the game ROM.**
+> You must supply your own legally obtained copy of the Japanese NES release.
+> No ROM data, CHR data, or ROM-derived generated source is included in this
+> repository or in the release archive.
 
-## Overview
+## Highlights
 
-This project aims to bring _Summer Carnival '92: Recca_ to modern Windows PCs through **static recompilation**, using [mstan's NESRecomp](https://github.com/mstan/nesrecomp). NESRecomp translates 6502 machine code from an NES ROM into generated C that can be compiled into native machine code. A compatible NES runtime is still required to provide graphics, audio, input, timing, and cartridge hardware behavior.
+- **Native x64 code generation** using NESRecomp's cycle-based backend.
+- **High native coverage** — 100.0% of executed CPU instructions on the tested
+  routes run as recompiled code; only two addresses per route fall back to the
+  interpreter because they cross a 4 KB bank slot at `$FFFF`.
+- **Windowed SDL2 host** with the recomp-ui launcher/menu, window scaling,
+  fullscreen, fast-forward, screenshots, and controller support.
+- **Native Win32 launcher** with ROM validation, build progress, settings, and
+  a remembered ROM path.
+- **No runtime emulator dependency** and no prebuilt ROM-specific executable in
+  the release archive.
 
-The goal is to preserve the original game's fast-paced shooting gameplay while providing a straightforward way for users to build and launch the game using their own legally obtained ROM.
+## What is in the archive
 
-## Planned Features
+| Path | Contents |
+| --- | --- |
+| `ReccaLauncher.exe` | Prebuilt native Win32 launcher (no .NET required). |
+| `RELEASE_NOTES.md` | Release summary, validation status, and known limitations. |
+| `build.ps1` | Command-line configure/build script. |
+| `CMakeLists.txt`, `game.toml` | Cycle-backend project definition. |
+| `cyc_seeds.txt` | Coverage seed list used by the recompiler. Contains no ROM bytes. |
+| `launcher/` | Launcher source, resources, and icon. |
+| `framework/` | NESRecomp engine and host sources (licensed separately). |
+| `recomp-ui/` | recomp-ui launcher/menu sources and assets (MIT). |
+| `tests/` | Input routes used for coverage and smoke testing. |
+| `docs/` | Build and validation notes. |
+| `licenses/` | Third-party license texts. |
+| `SHA256SUMS.txt` | SHA-256 checksum of every file in the archive. |
 
-- Native Windows x64 game executable using NESRecomp-generated code
-- NES/Famicom PPU, APU, controls, timing, and mapper integration
-- Keyboard and compatible gamepad input
-- Graphical launcher for selecting and validating a local ROM
-- Local ROM-to-native-build workflow
-- Reproducible build instructions and a ROM-free release package
-- Testing and documentation of game-specific compatibility problems
+The archive deliberately excludes:
 
-**These are development targets, not confirmed completed features.**
+- the Recca ROM;
+- generated `game_cyc*.c` files;
+- `ReccaRecomp.exe` and other ROM-derived binaries;
+- local build directories, logs, screenshots, and `launcher.ini`.
 
 ## Requirements
 
-For the initial recompilation workflow:
+- Windows 10 or Windows 11, x64.
+- [CMake](https://cmake.org/download/) 3.20 or newer on `PATH`.
+- Python 3.11 or newer on `PATH` (the build uses `tomllib`).
+- Visual Studio 2022 or 2026 with the **Desktop development with C++**
+  workload, including the Windows SDK and x64 tools.
+  The build script also accepts another CMake generator with a C11 compiler.
+- A legally obtained **Summer Carnival '92: Recca (Japan)** NES ROM.
 
-- Windows 10 or 11 (x64)
-- [NESRecomp Windows CLI](https://github.com/mstan/nesrecomp/releases)
-- Your own legally obtained _Summer Carnival '92: Recca_ NES/Famicom ROM
-- A C/C++ build toolchain compatible with NESRecomp's generated build scripts (for example, Visual Studio C++ Build Tools and CMake)
+The first build compiles the small NESRecomp host recompiler, generates the
+game translation unit, and then compiles the game. Expect several minutes on a
+typical desktop.
 
-Additional runner or launcher dependencies will be documented once implementation is committed.
+## Quick start (launcher)
 
-## Getting Started — Initial Code Generation
+1. Extract the archive to a writable folder. Do not run it from inside the ZIP.
+2. Run `ReccaLauncher.exe`.
+3. Click **Select ROM** and choose your Recca ROM.
+4. Confirm that the ROM status turns green and shows **Verified**.
+5. Click **Build / Prepare Game**. The first build takes several minutes.
+6. When the status shows **Ready to play**, click **Play Game**.
 
-Download and extract the official `nesrecomp-cli-windows-x86_64.zip` from the NESRecomp releases page.
+The launcher remembers the ROM path in `launcher.ini` beside the executable.
+If that folder is read-only, settings are stored in `%APPDATA%\ReccaRecomp`.
 
-Open PowerShell in the extracted CLI directory and run:
+## Command-line build
+
+From the extracted folder:
 
 ```powershell
-.\nesrecomp.exe build `
-  --rom "C:\Path\To\Your\Recca.nes" `
-  --output "C:\Projects\ReccaNESRecomp"
+powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 `
+  -Rom "C:\path\to\Summer Carnival '92 - Recca (Japan).nes"
 ```
 
-Then try compiling the generated library:
+The windowed build is written to:
+
+```text
+build-window\Release\ReccaRecomp.exe
+build-window\Release\SDL2.dll
+```
+
+Run it with the ROM path:
 
 ```powershell
-Set-Location "C:\Projects\ReccaNESRecomp"
-.\build.ps1
+.\build-window\Release\ReccaRecomp.exe "C:\path\to\Summer Carnival '92 - Recca (Japan).nes"
 ```
 
-**Important:** This produces generated C source and a static library. **It does not create a playable Windows game by itself.** A complete port requires a compatible game-specific runner, configuration, runtime integration, and testing. These instructions are for the upstream CLI, not a verified build of this repository.
+For a headless coverage run:
 
-## Technical Focus
+```powershell
+.\build-headless\Release\ReccaRecomp.exe "C:\path\to\recca.nes" `
+  --frames 3000 --input .\tests\route_smoke.txt
+```
 
-_Recca_ is a demanding NES shoot-'em-up. Integration work should pay attention to:
+See [`docs/BUILDING.md`](docs/BUILDING.md) for generator options, clean
+builds, troubleshooting, and the coverage workflow. See
+[`RELEASE_NOTES.md`](RELEASE_NOTES.md) for the release summary.
 
-- Cartridge mapper identification and bank switching, especially MMC3 behavior where applicable
-- IRQ/NMI behavior and accurate PPU timing
-- Background scrolling, sprite priority, palettes, and visual effects
-- NES APU audio and synchronization
-- Accurate control input and frame pacing
-- Missing code dispatch targets and interpreter fallback diagnostics
+## ROM compatibility
 
-Compatibility with any particular ROM revision, translation patch, or mapper configuration must be verified before it is claimed.
+The launcher accepts a clean Recca dump with these properties:
 
-## Development Status
-
-| Component | Status |
+| Property | Value |
 | --- | --- |
-| Public project repository | Created |
-| License file | Present |
-| Game-specific source and configuration | Not yet published |
-| Playable Windows executable | Not yet published or verified |
-| GUI ROM launcher | Not yet published |
-| ROM-free release ZIP | Not yet published |
+| Board | MMC3 (mapper 4) |
+| PRG | 128 KB |
+| CHR | 128 KB |
+| Image size | 262,160 bytes with a 16-byte iNES header |
+| Payload SHA-256 | `86174A611F526C54E1B08FC102D0867E9F8D3EDB564DFAD845A12414216459EA` |
+| Common full-file SHA-256 | `B4197F6D0BB517D5144BFE799E1C03C9FF07048B72884A4487821F1711A59D25` |
 
-Updates will be reflected here as working code and reproducible test results become available.
+The launcher verifies the payload after the 16-byte header. This accepts clean
+iNES 1.0 and NES 2.0 header variants of the same dump while still rejecting
+patched, translated, or unrelated images. The generated executable is bound to
+the exact file selected for the build, so build and play with the same file.
 
-## ROMs and Copyright
+## Controls
 
-**No game ROM is included or provided by this project.** Users must supply their own legally obtained game copy.
+| Action | Keyboard | Controller |
+| --- | --- | --- |
+| Move | Arrow keys | D-pad / left stick |
+| A button | `Z` | A / bottom face |
+| B button | `X` | B / left face |
+| Start | `Enter` | Start |
+| Select | `\` | Back / Select |
+| Menu | `Escape` | Right shoulder |
+| Fullscreen | `F11` | — |
+| Fast-forward (hold) | `Tab` | Right trigger |
+| Screenshot | `F12` | — |
 
-Do not submit ROM files, extracted copyrighted game assets, or unauthorized ROM-derived generated code/binaries to this repository. Static recompilation does not automatically eliminate copyright restrictions on the original game.
+The in-game menu exposes video scale, fullscreen mode, audio volume, and input
+bindings. A connected controller can be assigned to player 1.
 
-_Summer Carnival '92: Recca_ and its associated intellectual property belong to their respective rights holders. This is an independent, unofficial project and is not affiliated with or endorsed by those rights holders.
+## Validation status
+
+The following was exercised in the build environment:
+
+- Clean configure and Release build from a fresh directory.
+- Windowed launch, title screen, menus, gameplay, player movement, firing,
+  enemies, HUD, and scrolling.
+- Headless coverage routes: 100.0% native CPU coverage with the included seed
+  list; only the documented bank-crossing addresses use the interpreter.
+- ROM validation accepts the clean payload and rejects a mismatched image.
+
+Not independently verified in this build environment:
+
+- Captured audio output (the SDL2/APU path is built, but the test machine had no
+  loopback capture device).
+- Multi-hour soak testing beyond the recorded routes.
+- Every regional or header variant of the dump.
+
+See [`docs/VALIDATION.md`](docs/VALIDATION.md) for the exact commands and
+results.
+
+## Project layout
+
+```text
+ReccaNESRecomp/
+├─ CMakeLists.txt          cycle-backend project
+├─ build.ps1               configure + build helper
+├─ game.toml               game name and output prefix
+├─ cyc_seeds.txt           6,034 coverage seeds
+├─ ReccaLauncher.exe       prebuilt launcher (release only)
+├─ launcher/               native Win32 launcher source
+├─ framework/              NESRecomp engine and cycle host
+├─ recomp-ui/              launcher/menu UI used by the windowed host
+├─ tests/                  input routes for coverage and smoke runs
+├─ docs/                   build and validation notes
+└─ licenses/               third-party license texts
+```
+
+## Legal and licensing
+
+RECCA and Summer Carnival '92 are trademarks of their respective owners. This
+project is not affiliated with or endorsed by Naxat Soft or the original
+rightsholders. You must supply your own ROM; the project does not distribute
+one.
+
+- Original project code (launcher, build scripts, documentation) is released
+  under the MIT License; see [`LICENSE`](LICENSE).
+- NESRecomp is licensed under the **PolyForm Noncommercial License 1.0.0**.
+  This release is therefore noncommercial.
+- recomp-ui is MIT licensed. SDL2, Dear ImGui, emu2413, TriCNES, and stb are
+  covered by their respective licenses.
+
+See [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and the `licenses/`
+directory for the full texts.
 
 ## Credits
 
-- **Original game:** _Summer Carnival '92: Recca_ — Naxat Soft / KID
-- **Recompilation framework:** [NESRecomp by mstan](https://github.com/mstan/nesrecomp)
-- **Repository/project:** [omegakatana92](https://github.com/omegakatana92)
-
-Thanks to the NESRecomp contributors and the retro game development community.
-
-## License
-
-This repository contains a [GNU General Public License version 2](LICENSE) license document. The precise licensing of future project code, upstream integrations, and third-party dependencies must be reviewed as those files are added. The repository license does **not** grant rights to the original game's ROM, code, graphics, music, or other copyrighted assets.
-
-## Links
-
-- [This repository](https://github.com/omegakatana92/Summer-Carnival-92-Recca-Recomp)
-- [NESRecomp framework](https://github.com/mstan/nesrecomp)
-- [NESRecomp releases](https://github.com/mstan/nesrecomp/releases)
+- **mstan** and the NESRecomp contributors for the recompiler, cycle host, and
+  recomp-ui.
+- The SDL2, Dear ImGui, emu2413, TriCNES, and stb authors.
+- The NES reverse-engineering and recompilation community.

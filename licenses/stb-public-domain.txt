@@ -1,0 +1,13 @@
+stb_image / stb_image_write
+
+Copyright (c) 2017 Sean Barrett and contributors.
+
+These headers are dual-licensed: you may choose either the MIT License or
+the public domain (Unlicense). See the header comments in:
+
+  framework/runner/src/stb_image.h
+  framework/runner/src/stb_image_write.h
+
+Upstream: https://github.com/nothings/stb
+
+This project uses the public-domain option.

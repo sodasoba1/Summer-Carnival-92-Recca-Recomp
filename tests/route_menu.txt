@@ -1,0 +1,12 @@
+# Menu navigation probe
+600 START
+606 -
+700 DOWN
+760 -
+820 DOWN
+880 -
+940 UP
+1000 START
+1060 -
+1300 START
+1360 -

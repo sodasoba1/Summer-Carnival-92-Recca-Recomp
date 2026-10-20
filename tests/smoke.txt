@@ -1,0 +1,23 @@
+# Recca smoke-test route: observe the boot sequence, press Start, enter the game.
+WAIT 240
+SCREENSHOT shot_0240.png
+WAIT 240
+SCREENSHOT shot_0480.png
+WAIT 240
+SCREENSHOT shot_0720.png
+
+HOLD START
+WAIT 6
+RELEASE START
+WAIT 90
+SCREENSHOT shot_after_start.png
+WAIT 180
+SCREENSHOT shot_after_start_2.png
+WAIT 300
+SCREENSHOT shot_after_start_3.png
+
+HOLD A
+WAIT 120
+RELEASE A
+SCREENSHOT shot_fire.png
+EXIT 0

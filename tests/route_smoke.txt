@@ -1,0 +1,11 @@
+# Recca headless input schedule: <frame> [A+B+SELECT+START+UP+DOWN+LEFT+RIGHT]
+# Frame 600: press Start to leave the boot/attract presentation.
+# Frame 640: release. Frame 900: press Start again (title/menu confirmation).
+# Frame 1200: hold A to fire.
+600 START
+606 -
+900 START
+906 -
+1200 A
+1500 A+RIGHT
+1800 A+RIGHT+UP
