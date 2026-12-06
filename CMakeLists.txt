@@ -52,32 +52,27 @@ nesrecomp_add_cycle_game(ReccaRecomp
     PLAYERS 1)
 
 if(RECCA_SWITCH)
-    set(DKP "$ENV{DEVKITPRO}")
-    if(NOT DKP)
-        set(DKP "/opt/devkitpro")
+    if(NOT NX_ELF2NRO_EXE OR NOT NX_NACPTOOL_EXE)
+        message(FATAL_ERROR "devkitPro Switch packaging tools missing; install switch-tools")
     endif()
 
-    target_compile_definitions(ReccaRecomp PRIVATE __SWITCH__)
-    target_compile_options(ReccaRecomp PRIVATE -O2 -fno-strict-aliasing -w -g0)
-    target_link_directories(ReccaRecomp PRIVATE "${DKP}/portlibs/switch/lib" "${DKP}/libnx/lib")
-    target_link_libraries(ReccaRecomp PRIVATE EGL glapi drm_nouveau nx m)
-
+    # The official Switch toolchain already supplies the architecture, ABI,
+    # libnx specs, PIC, section splitting and standard libraries. Do not
+    # override those flags or manually duplicate SDL's transitive libraries.
     set(NRO_NAME "ReccaNX" CACHE STRING "Title shown in the homebrew menu")
     set(NRO_AUTHOR "SodaSoba1" CACHE STRING "Author shown in the homebrew menu")
     set(NRO_VERSION "0.1-nx" CACHE STRING "Version shown in the homebrew menu")
     if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/icon.jpg")
         set(NRO_ICON_DEFAULT "${CMAKE_CURRENT_SOURCE_DIR}/icon.jpg")
     else()
-        set(NRO_ICON_DEFAULT "${DKP}/libnx/default_icon.jpg")
+        set(NRO_ICON_DEFAULT "${NX_DEFAULT_ICON}")
     endif()
     set(NRO_ICON "${NRO_ICON_DEFAULT}" CACHE FILEPATH "256x256 JPEG icon")
 
-    add_custom_command(OUTPUT recca.nacp
-        COMMAND "${DKP}/tools/bin/nacptool" --create "${NRO_NAME}" "${NRO_AUTHOR}" "${NRO_VERSION}" recca.nacp
-        VERBATIM)
-    add_custom_command(OUTPUT recca.nro
-        COMMAND "${DKP}/tools/bin/elf2nro" $<TARGET_FILE:ReccaRecomp> recca.nro --icon=${NRO_ICON} --nacp=recca.nacp
-        DEPENDS ReccaRecomp recca.nacp ${NRO_ICON}
-        VERBATIM)
-    add_custom_target(recca_nro ALL DEPENDS recca.nro)
+    set(RECCA_NACP "${CMAKE_CURRENT_BINARY_DIR}/recca.nacp")
+    set(RECCA_NRO "${CMAKE_CURRENT_BINARY_DIR}/recca.nro")
+    nx_generate_nacp(OUTPUT "${RECCA_NACP}"
+        NAME "${NRO_NAME}" AUTHOR "${NRO_AUTHOR}" VERSION "${NRO_VERSION}")
+    nx_create_nro(ReccaRecomp OUTPUT "${RECCA_NRO}" ICON "${NRO_ICON}" NACP "${RECCA_NACP}")
+    add_custom_target(recca_nro DEPENDS ReccaRecomp_nro)
 endif()
