@@ -18,7 +18,7 @@ Run inside a devkitPro devkita64 environment (or a Linux environment with the sa
 
 ```sh
 dkp-pacman -Sy --needed --noconfirm switch-sdl2 switch-mesa switch-libdrm_nouveau
-./tools/build-switch.sh "/path/to/Summer Carnival '92 - Recca (Japan).nes"
+bash tools/build-switch.sh "/path/to/Summer Carnival '92 - Recca (Japan).nes"
 ```
 
 The script first builds the small NESRecomp code generator with the native host compiler. It then configures the Switch cross-build with that host executable and the ROM path. Code generation runs during the CMake configure step; the translated game code is compiled for the Switch ARM64 target.
