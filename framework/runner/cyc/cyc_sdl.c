@@ -474,7 +474,7 @@ static void open_pads(void)
     }
     s_pad_count = 1;
     snprintf(s_pad_guid[0], sizeof(s_pad_guid[0]), "switch-libnx");
-    printf("[cyc input] Switch controller input via libnx\\n");
+    printf("[cyc input] Switch controller input via libnx\n");
     fflush(stdout);
     return;
 #endif
