@@ -1,54 +1,41 @@
 # ReccaNX — Nintendo Switch build
 
-This branch adds a native Switch homebrew target for the existing cycle-based NES recompilation. It does not emulate a Wii game and does not use the PowerPC runtime from the ReBirth projects.
+This branch is a Switch-only homebrew project. It recompiles Summer Carnival '92: Recca (Japan), an NES title, using NESRecomp's cycle-based 6502 backend. It is not a Wii/PowerPC ReBirth port.
 
 ## Requirements
 
-- Nintendo Switch running homebrew.
-- devkitPro packages: `devkitA64`, `libnx`, `switch-tools`, `switch-cmake`,
-  `switch-pkg-config`, and `switch-sdl2`. The SDL2 package pulls in its Mesa/libnx
-  runtime dependencies.
-- CMake 3.20+, Python 3.11+, a native C compiler, and the devkitPro Switch toolchain.
-- Your own legally obtained, clean Japanese Summer Carnival '92: Recca NES ROM.
+- devkitPro packages: devkitA64, libnx, switch-tools, switch-cmake, switch-pkg-config, and switch-sdl2.
+- CMake 3.20+, Python 3.11+, Bash, and a native host C compiler.
+- Your own legally obtained clean Japanese Recca ROM.
 
-The project uses NESRecomp under the PolyForm Noncommercial License 1.0.0. This port remains noncommercial. No ROM, generated ROM-derived C translation unit, or ROM-derived executable is distributed.
+Install packages:
+
+~~~sh
+dkp-pacman -Sy --needed --noconfirm devkitA64 libnx switch-tools switch-cmake switch-pkg-config switch-sdl2
+~~~
 
 ## Build
 
-Run inside a devkitPro devkita64 environment (or a Linux environment with the same packages installed):
-
-```sh
-dkp-pacman -Sy --needed --noconfirm devkitA64 libnx switch-tools switch-cmake switch-pkg-config switch-sdl2
+~~~sh
 bash tools/build-switch.sh "/path/to/Summer Carnival '92 - Recca (Japan).nes"
-```
+~~~
 
-The script first builds the small NESRecomp code generator with an explicitly selected native host compiler. It strips devkitPro's exported AArch64 `CFLAGS`, `CPPFLAGS`, `LDFLAGS`, and `LIBS` from that host build so the generator is not accidentally cross-compiled. It then configures the Switch build with devkitPro's official `Switch.cmake` toolchain and the host executable. Code generation runs during CMake configuration; the translated game and cycle runtime are compiled for the Switch ARM64 target.
+The script builds NESRecomp natively on the development machine, then configures the game with devkitPro's Switch.cmake. Generated game code is compiled for Switch ARM64. The host build is isolated from devkitPro's AArch64 compiler and linker flags.
 
-The Switch SDL2 host is discovered through `aarch64-none-elf-pkg-config` and its static `sdl2` metadata. This is important because devkitPro's SDL2 port is static and its pkg-config metadata supplies its EGL/Mesa/libnx dependencies. The build uses the official `nx_generate_nacp()` and `nx_create_nro()` CMake helpers rather than calling `nacptool` and `elf2nro` manually.
+The SDL2 host is discovered with aarch64-none-elf-pkg-config and static SDL2 metadata, which supplies the Switch SDL2, Mesa/EGL, and libnx dependencies. NRO/NACP packaging uses devkitPro's CMake helpers.
 
-Output:
-
-```
-build-switch/recca.nro
-```
-
-The ROM is used to generate the native code and is also required at runtime for cartridge data and identity checks. Keep the same clean ROM used for the build.
+Output: build-switch/recca.nro
 
 ## Install on SD
 
-Create `sdmc:/switch/ReccaNX/` and copy:
+Create sdmc:/switch/ReccaNX/ and copy:
+- build-switch/recca.nro as recca.nro.
+- The same clean ROM used for compilation as recca.nes.
 
-- `build-switch/recca.nro` as `recca.nro`
-- Your own matching ROM as `recca.nes`
+The app defaults to sdmc:/switch/ReccaNX/recca.nes and stores settings at sdmc:/switch/ReccaNX/config.ini. The devkitPro SDL2 package disables SDL filesystem support, so explicit SD-card paths are used.
 
-The app defaults to `sdmc:/switch/ReccaNX/recca.nes`. An explicit ROM argument, when provided by a launcher, takes priority. Settings are stored at `sdmc:/switch/ReccaNX/config.ini`; cartridge saves use the existing runtime save convention. The Switch SDL2 port is built with SDL filesystem support disabled, so the port uses explicit SD-card paths rather than `SDL_GetBasePath()`.
+SDL2's Switch backend owns video, audio, joystick input, and applet event pumping. Do not add a second libnx HID initialisation or applet loop.
 
-Start ReccaNX from the Homebrew Menu. The Switch SDL2 backend handles video, audio, Joy-Con/Pro Controller joystick input, and applet lifecycle events. The host uses SDL's native Switch joystick backend; it does not initialize a second libnx HID controller instance. The first implementation deliberately omits the desktop recomp-ui launcher.
+## Validation
 
-## Build/validation status
-
-This is a development port. The CMake/NRO path, SDL2 source integration, pkg-config dependency resolution, official devkitPro packaging helpers, and SD-card paths are implemented. A successful devkitA64 compile/link and on-device run have not yet been verified. Hardware testing must still confirm the SDL2 renderer, controller mapping, audio callback, save writes, suspend/resume and clean exit.
-
-## Why there is no ROM-free GitHub Actions build
-
-The existing project generates its game translation unit from the user's ROM during configure. Generated ROM-derived source is intentionally not committed, and CI must not be supplied with or publish a ROM. Build locally with your own ROM using the script above. A CI workflow can be added later only if the code-generation and licensing constraints can be respected without distributing ROM-derived material.
+The Switch build configuration is implemented, but a successful cross-build and on-device run have not yet been verified. See VALIDATION.md.

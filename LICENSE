@@ -1,6 +1,6 @@
 MIT License
 
-Copyright (c) 2026 Recca Windows Recompilation contributors
+Copyright (c) 2026 ReccaNX contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal
@@ -20,12 +20,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
----
-
-This MIT license applies to the original files of this project: the native
-Win32 launcher, build scripts, configuration, tests, and documentation.
-
-The bundled NESRecomp framework is licensed separately under the PolyForm
-Noncommercial License 1.0.0. recomp-ui is licensed under MIT. SDL2, Dear ImGui,
-emu2413, TriCNES, and stb are covered by their respective licenses. See
-THIRD_PARTY_NOTICES.md and the licenses/ directory for the full texts.
+This MIT license applies to the original ReccaNX project files. The bundled
+NESRecomp framework is licensed separately under the PolyForm Noncommercial
+License 1.0.0. SDL2, emu2413, TriCNES-derived material, and stb are covered by
+their respective licenses. See THIRD_PARTY_NOTICES.md and licenses/.

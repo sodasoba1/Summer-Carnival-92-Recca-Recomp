@@ -1,146 +1,45 @@
-# Building Recca for Windows
+# Building ReccaNX
 
-## Prerequisites
+This branch builds only for Nintendo Switch using devkitPro.
 
-| Tool | Version | Notes |
-| --- | --- | --- |
-| Windows | 10/11 x64 | x64 build only |
-| CMake | 3.20+ | `cmake.exe` must be on `PATH`, or install under Program Files |
-| Python | 3.11+ | Required by the cycle host's configure-time bridge |
-| Visual Studio | 2022 or 2026 | **Desktop development with C++**, Windows SDK, x64 tools |
+## Requirements
 
-A Ninja generator also works if it is installed and CMake can find a C11
-compiler. The bundled script auto-detects Visual Studio first.
+- devkitPro packages: devkitA64, libnx, switch-tools, switch-cmake, switch-pkg-config, and switch-sdl2.
+- CMake 3.20+ and Python 3.11+.
+- Bash and a native host C compiler (cc, gcc, or clang).
+- A legally obtained clean Japanese Summer Carnival '92: Recca NES ROM.
 
-## One-command build
+Install packages:
 
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File .\build.ps1 `
-  -Rom "C:\path\to\Summer Carnival '92 - Recca (Japan).nes"
-```
+~~~sh
+dkp-pacman -Sy --needed --noconfirm devkitA64 libnx switch-tools switch-cmake switch-pkg-config switch-sdl2
+~~~
 
-Output:
+## Build
 
-```text
-build-window\Release\ReccaRecomp.exe
-build-window\Release\SDL2.dll
-```
+Run from the repository root in the devkitPro environment:
 
-The build directory is disposable. It contains the generated translation unit,
-object files, and the ROM-specific executable; none of that is part of the
-source release.
+~~~sh
+bash tools/build-switch.sh "/path/to/Summer Carnival '92 - Recca (Japan).nes"
+~~~
 
-### Useful options
+The script builds the NESRecomp generator natively, isolates that build from devkitPro's AArch64 CFLAGS/CPPFLAGS/LDFLAGS/LIBS, configures the game with $DEVKITPRO/cmake/Switch.cmake, generates the translated C source, compiles the runtime for Switch, and packages build-switch/recca.nro.
 
-```powershell
-# Clean rebuild
-.\build.ps1 -Rom "C:\roms\recca.nes" -BuildDir build-window -Clean
+The SDL2 host uses aarch64-none-elf-pkg-config and static sdl2 metadata to resolve Switch SDL2 and its Mesa/EGL/libnx link dependencies.
 
-# Headless coverage host
-.\build.ps1 -Rom "C:\roms\recca.nes" -BuildDir build-headless -Headless
+## Install
 
-# Pick a generator explicitly
-.\build.ps1 -Rom "C:\roms\recca.nes" -Generator "Visual Studio 17 2022"
-```
+Copy build-switch/recca.nro and the same clean ROM used during compilation to sdmc:/switch/ReccaNX/, naming them recca.nro and recca.nes. Settings are stored at sdmc:/switch/ReccaNX/config.ini.
 
-## Manual CMake build
+## Coverage inputs
 
-```powershell
-cmake -S . -B build-window -G "Visual Studio 17 2022" -A x64 `
-  -DNESRECOMP_ROM="C:\path\to\recca.nes" -DNESRECOMP_HEADLESS=OFF
-cmake --build build-window --config Release --parallel
-```
-
-Replace the generator with the one installed on your machine. The first
-configure builds the small `NESRecomp` host compiler into `build-window\nesrecomp-host`,
-then generates `build-window\cycle-ReccaRecomp\<key>\generated\game_cyc*.c`.
-
-## Coverage workflow
-
-The seed file is part of the project and contains address metadata only:
-
-```text
-cyc_seeds.txt
-```
-
-Run a route with a miss log:
-
-```powershell
-.\build-headless\Release\ReccaRecomp.exe "C:\path\to\recca.nes" `
-  --frames 12000 --input .\tests\route_play.txt --miss-log .\test-runs\miss.txt
-```
-
-A miss log lists instruction starts that the interpreter had to execute. Add
-them to `cyc_seeds.txt`, reconfigure, rebuild, and repeat until the remaining
-entries are only the expected bank-crossing addresses.
-
-The included routes are:
-
-| Route | Purpose |
-| --- | --- |
-| `tests/route_smoke.txt` | Boot/title/menu smoke path |
-| `tests/route_play.txt` | Long normal-play route |
-| `tests/route_score.txt` | Score Attack selection and play |
-| `tests/route_time.txt` | Time Attack selection and play |
-| `tests/route_normal2.txt` | Alternate Normal route |
-| `tests/route_menu.txt` | Menu navigation |
-| `tests/route_restart.txt` | Death/restart path |
-
-## ROM compatibility
-
-The clean dump used for this project has:
-
-```text
-PRG             128 KB
-CHR             128 KB
-Mapper          4 (MMC3)
-Image size      262,160 bytes (16-byte header + payload)
-Payload SHA-256 86174A611F526C54E1B08FC102D0867E9F8D3EDB564DFAD845A12414216459EA
-```
-
-The launcher hashes the payload after the 16-byte header, so clean iNES 1.0 and
-NES 2.0 headers are both accepted. A build is bound to the exact file passed to
-CMake; use the same file for building and playing. Do not use patched,
-translated, or trainer-inserted images.
+cyc_seeds.txt contains CPU instruction-address metadata, not ROM data. The tests/ directory contains input routes for runtime testing. There is no Windows executable or desktop test host in this branch.
 
 ## Troubleshooting
 
-### `CMake was not found`
-
-Install CMake and enable **Add CMake to the system PATH**, then open a new
-terminal. The script also checks the default Program Files locations.
-
-### `Could NOT find Python3 (missing: Python3_EXECUTABLE)`
-
-Install Python 3.11+ for all users and ensure `python --version` works in a new
-terminal. The cycle bridge requires `tomllib`, added in Python 3.11.
-
-### Visual Studio generator not found
-
-Install the **Desktop development with C++** workload. If you use Build Tools,
-include the Windows SDK and x64 C++ tools. Alternatively install Ninja and pass
-`-Generator Ninja`.
-
-### The build takes a long time on the first run
-
-This is expected: the first configure compiles the host recompiler and emits a
-large generated C translation unit. Later builds reuse the generated sources
-unless the ROM, seeds, or configuration change.
-
-### `cannot load ... (invalid or unsupported cartridge)`
-
-The executable was built for a different ROM file (even a different header).
-Rebuild with the ROM you intend to play, or run the launcher's
-**Build / Prepare Game** again after selecting that file.
-
-### Antivirus or SmartScreen warning
-
-The release is an unsigned local build. SmartScreen may warn about an
-unsigned executable. Review the source and build it yourself if preferred.
-
-## Clean-room packaging
-
-`tools/package-release.ps1` stages this project into
-`dist/Recca-Windows-ROM-Free/`, copies only source and documentation, verifies
-that no ROM or generated game source is present, and creates
-`dist/Recca-Windows-ROM-Free.zip`.
+- Switch.cmake missing: check DEVKITPRO and install switch-cmake.
+- SDL2 headers missing: install switch-sdl2.
+- aarch64-none-elf-pkg-config missing: install switch-pkg-config.
+- Python3 missing: install Python 3.11+ and ensure it is on PATH.
+- Host compiler built for AArch64: use a native cc/gcc/clang for HOST_CC, never aarch64-none-elf-gcc.
+- Code generation fails: verify that the supplied ROM is the clean Japanese Recca image, not a patched or translated image.
