@@ -37,8 +37,9 @@ if(NINTENDO_SWITCH OR CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
     if(NOT EXISTS "${NESRECOMP_HOST_COMPILER}")
         message(FATAL_ERROR "Switch cross-builds need NESRECOMP_HOST_COMPILER: build framework/recompiler natively first")
     endif()
-    # recomp-ui's desktop-oriented launcher is deliberately omitted initially.
+    # The Switch target must be windowed; the desktop launcher UI is omitted initially.
     # The SDL2 host still supplies the game window, audio and controller input.
+    set(NESRECOMP_HEADLESS OFF CACHE BOOL "Keep the Switch game host windowed" FORCE)
     set(NESRECOMP_RECOMP_UI OFF CACHE STRING "Disable desktop launcher UI on Switch" FORCE)
 endif()
 
