@@ -43,7 +43,7 @@ const char *cyc_settings_default_path(void)
     char *base = SDL_GetBasePath();
     if (base && *base) {
         snprintf(path, sizeof(path), "%s%sconfig.ini", base,
-                 (base[strlen(base) - 1] == '/' || base[strlen(base) - 1] == '\\\\') ? "" : "/");
+                 (base[strlen(base) - 1] == '/' || base[strlen(base) - 1] == '\\') ? "" : "/");
         SDL_free(base);
         return path;
     }
