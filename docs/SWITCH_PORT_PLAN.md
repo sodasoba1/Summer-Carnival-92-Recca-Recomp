@@ -41,3 +41,22 @@ The upstream project documents NESRecomp under PolyForm Noncommercial 1.0.0; the
 5. Build and runtime smoke-tested on actual Switch hardware; report any untested features explicitly.
 
 No ReBirth reference repository may be modified at any stage.
+
+## Current implementation snapshot
+
+Implemented on `switch-port`:
+- Switch-specific NRO/NACP packaging in the top-level CMake project.
+- Cross-build handoff to a separately built native `NESRecomp` host compiler.
+- Switch SDL2 portlib include/link setup in the cycle host CMake.
+- Runtime ROM default at `recca.nes` beside the NRO, with explicit argv paths taking precedence.
+- Switch settings path beside the NRO.
+- Direct libnx Npad input mapped into the existing SDL controller input model.
+- Switch applet lifecycle polling.
+- Local build script and ROM-free installation/build documentation.
+
+Not yet verified:
+- A full devkitA64 compile/link, because this session has no user-supplied Recca ROM for the mandatory configure-time code generation.
+- Runtime SDL2 renderer/audio, save writes, controller mapping and clean exit on actual Switch hardware.
+- Final NRO packaging/install test.
+
+The current changes are isolated to this repository's `switch-port` branch. The three ReBirth reference repositories remain read-only.
