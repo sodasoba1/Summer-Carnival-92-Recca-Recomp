@@ -178,6 +178,10 @@ ReccaNESRecomp/
 └─ licenses/               third-party license texts
 ```
 
+## Nintendo Switch port
+
+The isolated `switch-port` branch contains the experimental ReccaNX homebrew target. See [docs/SWITCH_BUILD.md](docs/SWITCH_BUILD.md) for the devkitPro build and SD-card setup. The Switch build requires your own matching ROM at build time and at runtime; no ROM or generated ROM-derived source is distributed.
+
 ## Legal and licensing
 
 RECCA and Summer Carnival '92 are trademarks of their respective owners. This
