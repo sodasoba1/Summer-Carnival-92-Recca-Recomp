@@ -5,8 +5,9 @@ This branch adds a native Switch homebrew target for the existing cycle-based NE
 ## Requirements
 
 - Nintendo Switch running homebrew.
-- devkitPro with devkitA64, libnx, and the Switch SDL2/Mesa portlibs:
-  `switch-sdl2`, `switch-mesa`, and `switch-libdrm_nouveau`.
+- devkitPro packages: `devkitA64`, `libnx`, `switch-tools`, `switch-cmake`,
+  `switch-pkg-config`, and `switch-sdl2`. The SDL2 package pulls in its Mesa/libnx
+  runtime dependencies.
 - CMake 3.20+, Python 3.11+, a native C compiler, and the devkitPro Switch toolchain.
 - Your own legally obtained, clean Japanese Summer Carnival '92: Recca NES ROM.
 
@@ -17,11 +18,13 @@ The project uses NESRecomp under the PolyForm Noncommercial License 1.0.0. This 
 Run inside a devkitPro devkita64 environment (or a Linux environment with the same packages installed):
 
 ```sh
-dkp-pacman -Sy --needed --noconfirm switch-sdl2 switch-mesa switch-libdrm_nouveau
+dkp-pacman -Sy --needed --noconfirm devkitA64 libnx switch-tools switch-cmake switch-pkg-config switch-sdl2
 bash tools/build-switch.sh "/path/to/Summer Carnival '92 - Recca (Japan).nes"
 ```
 
-The script first builds the small NESRecomp code generator with the native host compiler. It then configures the Switch cross-build with that host executable and the ROM path. Code generation runs during the CMake configure step; the translated game code is compiled for the Switch ARM64 target.
+The script first builds the small NESRecomp code generator with an explicitly selected native host compiler. It strips devkitPro's exported AArch64 `CFLAGS`, `CPPFLAGS`, `LDFLAGS`, and `LIBS` from that host build so the generator is not accidentally cross-compiled. It then configures the Switch build with devkitPro's official `Switch.cmake` toolchain and the host executable. Code generation runs during CMake configuration; the translated game and cycle runtime are compiled for the Switch ARM64 target.
+
+The Switch SDL2 host is discovered through `aarch64-none-elf-pkg-config` and its static `sdl2` metadata. This is important because devkitPro's SDL2 port is static and its pkg-config metadata supplies its EGL/Mesa/libnx dependencies. The build uses the official `nx_generate_nacp()` and `nx_create_nro()` CMake helpers rather than calling `nacptool` and `elf2nro` manually.
 
 Output:
 
@@ -38,13 +41,13 @@ Create `sdmc:/switch/ReccaNX/` and copy:
 - `build-switch/recca.nro` as `recca.nro`
 - Your own matching ROM as `recca.nes`
 
-The app defaults to the ROM beside the NRO. An explicit ROM argument, when provided by the homebrew launcher, takes priority. Settings are stored beside the NRO in `config.ini`; cartridge saves use the existing runtime save convention.
+The app defaults to `sdmc:/switch/ReccaNX/recca.nes`. An explicit ROM argument, when provided by a launcher, takes priority. Settings are stored at `sdmc:/switch/ReccaNX/config.ini`; cartridge saves use the existing runtime save convention. The Switch SDL2 port is built with SDL filesystem support disabled, so the port uses explicit SD-card paths rather than `SDL_GetBasePath()`.
 
-Start ReccaNX from the Homebrew Menu. The Switch SDL2 host handles the display, audio and SDL GameController input. The first implementation deliberately omits the desktop recomp-ui launcher.
+Start ReccaNX from the Homebrew Menu. The Switch SDL2 backend handles video, audio, Joy-Con/Pro Controller joystick input, and applet lifecycle events. The host uses SDL's native Switch joystick backend; it does not initialize a second libnx HID controller instance. The first implementation deliberately omits the desktop recomp-ui launcher.
 
 ## Build/validation status
 
-This is a development port. The CMake/NRO path and SD-card ROM convention are implemented, but a successful devkitA64 build and on-device run have not yet been verified. The runtime is still the original SDL2 cycle host; compatibility of the Switch SDL2 renderer, controller mapping, audio callback, filesystem paths and exit behaviour must be confirmed on hardware before calling the port complete.
+This is a development port. The CMake/NRO path, SDL2 source integration, pkg-config dependency resolution, official devkitPro packaging helpers, and SD-card paths are implemented. A successful devkitA64 compile/link and on-device run have not yet been verified. Hardware testing must still confirm the SDL2 renderer, controller mapping, audio callback, save writes, suspend/resume and clean exit.
 
 ## Why there is no ROM-free GitHub Actions build
 
