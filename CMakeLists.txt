@@ -1,8 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
-project(ReccaNESRecomp C CXX)
+project(ReccaNESRecomp C)
 
 set(CMAKE_C_STANDARD 11)
-set(CMAKE_CXX_STANDARD 17)
+set(CMAKE_C_STANDARD_REQUIRED ON)
 
 # NESRecomp framework checkout (git submodule in a published tree).
 set(NESRECOMP_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/framework" CACHE PATH "NESRecomp engine checkout")
