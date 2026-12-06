@@ -192,7 +192,7 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk 
         const char *dir = base && *base ? base : "sdmc:/switch/ReccaNX/";
         size_t n = strlen(dir);
         snprintf(switch_rom_path, sizeof(switch_rom_path), "%s%srecca.nes", dir,
-                 n && dir[n - 1] != '/' && dir[n - 1] != '\\\\' ? "/" : "");
+                 n && dir[n - 1] != '/' && dir[n - 1] != '\\' ? "/" : "");
         if (base) SDL_free(base);
         if (rom_path) *rom_path = switch_rom_path;
     }
