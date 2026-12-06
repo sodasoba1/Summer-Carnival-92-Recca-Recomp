@@ -183,6 +183,20 @@ static void exe_path(char *out, size_t n, const char *name)
 int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk *saved_hle,
                       const char **saved_bios)
 {
+#ifdef __SWITCH__
+    /* Homebrew-menu launches normally have no ROM argument. Use the user's
+     * own ROM placed beside the NRO; an explicit argv path still takes priority. */
+    static char switch_rom_path[1024];
+    if (!rom_path || !*rom_path || !**rom_path) {
+        char *base = SDL_GetBasePath();
+        const char *dir = base && *base ? base : "sdmc:/switch/ReccaNX/";
+        size_t n = strlen(dir);
+        snprintf(switch_rom_path, sizeof(switch_rom_path), "%s%srecca.nes", dir,
+                 n && dir[n - 1] != '/' && dir[n - 1] != '\\\\' ? "/" : "");
+        if (base) SDL_free(base);
+        if (rom_path) *rom_path = switch_rom_path;
+    }
+#endif
     s_extras = cyc_session_extras();
     if (!s_set_path[0]) snprintf(s_set_path, sizeof(s_set_path), "%s", cyc_settings_default_path());
     cyc_settings_default(&s_set);
