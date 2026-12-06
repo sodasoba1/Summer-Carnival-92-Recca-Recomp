@@ -64,6 +64,8 @@ The current changes are isolated to this repository's `switch-port` branch. The 
 
 ## devkitPro integration review (2026-12-06)
 
+The top-level Switch application is C-only; it does not enable or require C++ for the runtime build. The native host code generator is also a separate C-only build.
+
 The first pass had a critical omission: the Switch branch of `nesrecomp_cyc_enable_sdl()` returned before adding `cyc_sdl.c`, `cyc_input.c`, `cyc_settings.c`, and `cyc_tcp.c`. It also linked SDL2 and graphics dependencies by guessed library names. Both were corrected.
 
 The Switch path now follows the current devkitPro model:
