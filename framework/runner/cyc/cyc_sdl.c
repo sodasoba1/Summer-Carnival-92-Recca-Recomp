@@ -461,20 +461,24 @@ static char s_pad_guid[CYC_INPUT_MAX_PADS][40];
 static int  s_pad_count;
 #ifdef __SWITCH__
 static PadState s_switch_pad;
+static bool s_switch_pad_ready;
 #endif
 
 static void open_pads(void)
 {
 #ifdef __SWITCH__
-    padConfigureInput(1, HidNpadStyleSet_NpadStandard);
-    padInitializeDefault(&s_switch_pad);
+    if (!s_switch_pad_ready) {
+        padConfigureInput(1, HidNpadStyleSet_NpadStandard);
+        padInitializeDefault(&s_switch_pad);
+        s_switch_pad_ready = true;
+    }
     s_pad_count = 1;
     snprintf(s_pad_guid[0], sizeof(s_pad_guid[0]), "switch-libnx");
     printf("[cyc input] Switch controller input via libnx\\n");
     fflush(stdout);
     return;
 #endif
-    for (int i = 0; i < s_pad_count; ++i) SDL_GameControllerClose(s_pads[i]);
+    for (int i = 0; i < s_pad_count; ++i) if (s_pads[i]) SDL_GameControllerClose(s_pads[i]);
     s_pad_count = 0;
     for (int i = 0; i < SDL_NumJoysticks() && s_pad_count < CYC_INPUT_MAX_PADS; ++i) {
         if (!SDL_IsGameController(i)) continue;
