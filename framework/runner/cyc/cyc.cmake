@@ -118,17 +118,31 @@ function(nesrecomp_cyc_enable_sdl target)
         if(NOT EXISTS "${_nes_dkp}/portlibs/switch/include/SDL2/SDL.h")
             message(FATAL_ERROR "${target}: Switch SDL2 headers not found; install switch-sdl2")
         endif()
-        target_include_directories(${target} PRIVATE
-            "${_nes_dkp}/portlibs/switch/include"
-            "${_nes_dkp}/portlibs/switch/include/SDL2"
-            "${_nes_dkp}/libnx/include")
-        target_link_directories(${target} PRIVATE
-            "${_nes_dkp}/portlibs/switch/lib"
-            "${_nes_dkp}/libnx/lib")
-        target_link_libraries(${target} PRIVATE SDL2 nx m)
+        # Use devkitPro's cross pkg-config metadata: switch-sdl2 is a static
+        # portlib and its .pc file carries the Mesa/EGL/libnx dependencies.
+        if(NOT PKG_CONFIG_EXECUTABLE)
+            find_program(PKG_CONFIG_EXECUTABLE NAMES aarch64-none-elf-pkg-config
+                HINTS "${_nes_dkp}/portlibs/switch/bin" NO_CMAKE_FIND_ROOT_PATH)
+        endif()
+        if(NOT PKG_CONFIG_EXECUTABLE)
+            message(FATAL_ERROR "${target}: aarch64-none-elf-pkg-config not found; install switch-pkg-config")
+        endif()
+        find_package(PkgConfig REQUIRED)
+        pkg_check_modules(SDL2 REQUIRED sdl2)
+
+        target_sources(${target} PRIVATE
+            ${NESRECOMP_CYC_DIR}/cyc_sdl.c
+            ${NESRECOMP_CYC_DIR}/cyc_input.c
+            ${NESRECOMP_CYC_DIR}/cyc_settings.c
+            ${NESRECOMP_CYC_DIR}/cyc_tcp.c)
+        target_include_directories(${target} PRIVATE ${SDL2_STATIC_INCLUDE_DIRS})
+        target_compile_options(${target} PRIVATE ${SDL2_STATIC_CFLAGS_OTHER})
+        target_link_directories(${target} PRIVATE ${SDL2_STATIC_LIBRARY_DIRS})
+        target_link_options(${target} PRIVATE ${SDL2_STATIC_LDFLAGS_OTHER})
+        target_link_libraries(${target} PRIVATE ${SDL2_STATIC_LIBRARIES} nx m)
         target_compile_definitions(${target} PRIVATE CYC_WITH_SDL __SWITCH__)
         set_property(TARGET ${target} PROPERTY NESRECOMP_CYC_SDL TRUE)
-        message(STATUS "${target}: Switch SDL2 host enabled")
+        message(STATUS "${target}: Switch SDL2 host enabled via ${PKG_CONFIG_EXECUTABLE}")
         return()
     endif()
 
