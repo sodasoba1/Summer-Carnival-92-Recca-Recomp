@@ -110,6 +110,28 @@ set(NESRECOMP_CYC_HELPER_TEST_SOURCES ${NESRECOMP_CYC_DIR}/cyc_helper_test.c)
 # provides (it is in NESRECOMP_CYC_SOURCES and gives way to a definition).
 function(nesrecomp_cyc_enable_sdl target)
     cmake_parse_arguments(SDLOPT "DEV_UI;NO_DEV_UI" "" "" ${ARGN})
+    if(NINTENDO_SWITCH OR CMAKE_SYSTEM_NAME STREQUAL "NintendoSwitch")
+        set(_nes_dkp "$ENV{DEVKITPRO}")
+        if(NOT _nes_dkp)
+            set(_nes_dkp "/opt/devkitpro")
+        endif()
+        if(NOT EXISTS "${_nes_dkp}/portlibs/switch/include/SDL2/SDL.h")
+            message(FATAL_ERROR "${target}: Switch SDL2 headers not found; install switch-sdl2")
+        endif()
+        target_include_directories(${target} PRIVATE
+            "${_nes_dkp}/portlibs/switch/include"
+            "${_nes_dkp}/portlibs/switch/include/SDL2"
+            "${_nes_dkp}/libnx/include")
+        target_link_directories(${target} PRIVATE
+            "${_nes_dkp}/portlibs/switch/lib"
+            "${_nes_dkp}/libnx/lib")
+        target_link_libraries(${target} PRIVATE SDL2 nx m)
+        target_compile_definitions(${target} PRIVATE CYC_WITH_SDL __SWITCH__)
+        set_property(TARGET ${target} PROPERTY NESRECOMP_CYC_SDL TRUE)
+        message(STATUS "${target}: Switch SDL2 host enabled")
+        return()
+    endif()
+
     list(APPEND CMAKE_PREFIX_PATH "${NESRECOMP_CYC_DIR}/../external/SDL2/cmake")
     find_package(SDL2 CONFIG QUIET)
     if(NOT SDL2_FOUND)
