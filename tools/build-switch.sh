@@ -41,9 +41,14 @@ HOST_BUILD="$ROOT/build-host"
 SWITCH_BUILD="$ROOT/build-switch"
 
 echo "== Build native NESRecomp host compiler with $HOST_CC =="
-cmake -S "$ROOT/framework/recompiler" -B "$HOST_BUILD" \
-    -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$HOST_CC"
-cmake --build "$HOST_BUILD" --parallel "$JOBS"
+(
+    # switchvars.sh exports target CFLAGS/CPPFLAGS/LDFLAGS; do not leak
+    # those AArch64 options into the native host compiler build.
+    unset CFLAGS CXXFLAGS CPPFLAGS LDFLAGS
+    cmake -S "$ROOT/framework/recompiler" -B "$HOST_BUILD" \
+        -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$HOST_CC"
+    cmake --build "$HOST_BUILD" --parallel "$JOBS"
+)
 
 if [[ -x "$HOST_BUILD/NESRecomp" ]]; then
     HOST_COMPILER="$HOST_BUILD/NESRecomp"
