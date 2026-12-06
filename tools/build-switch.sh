@@ -1,44 +1,62 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ROM_ARG="${1:-}"
-if [[ -z "$ROM_ARG" ]]; then
+if [[ -z "$ROM_ARG" || ! -f "$ROM_ARG" ]]; then
     echo "Usage: $0 /path/to/Summer-Carnival-92-Recca-Japan.nes" >&2
-    exit 2
-fi
-if [[ ! -f "$ROM_ARG" ]]; then
-    echo "ROM not found: $ROM_ARG" >&2
     exit 2
 fi
 ROM="$(realpath "$ROM_ARG")"
 
 : "${DEVKITPRO:=/opt/devkitpro}"
-if [[ ! -f "$DEVKITPRO/cmake/Switch.cmake" ]]; then
-    echo "devkitPro Switch toolchain not found: $DEVKITPRO/cmake/Switch.cmake" >&2
+export DEVKITPRO
+TOOLCHAIN="$DEVKITPRO/cmake/Switch.cmake"
+if [[ ! -f "$TOOLCHAIN" ]]; then
+    echo "devkitPro Switch toolchain not found: $TOOLCHAIN" >&2
     exit 2
 fi
-if ! command -v cmake >/dev/null 2>&1; then
-    echo "CMake is required." >&2
+for tool in cmake "$DEVKITPRO/tools/bin/elf2nro" "$DEVKITPRO/tools/bin/nacptool" "$DEVKITPRO/portlibs/switch/bin/aarch64-none-elf-pkg-config"; do
+    if ! command -v "$tool" >/dev/null 2>&1 && [[ ! -x "$tool" ]]; then
+        echo "Required build tool not found: $tool" >&2
+        exit 2
+    fi
+done
+
+# The generator is a host executable. devkitPro shell setup may export CC to
+# aarch64-none-elf-gcc, so choose an explicit native compiler for this stage.
+HOST_CC="${HOST_CC:-}"
+if [[ -z "$HOST_CC" ]]; then
+    for candidate in cc gcc clang; do
+        if command -v "$candidate" >/dev/null 2>&1; then HOST_CC="$(command -v "$candidate")"; break; fi
+    done
+fi
+if [[ -z "$HOST_CC" ]]; then
+    echo "No native C compiler found. Set HOST_CC to a host compiler (not aarch64-none-elf-gcc)." >&2
     exit 2
 fi
 
 JOBS="${JOBS:-2}"
 HOST_BUILD="$ROOT/build-host"
 SWITCH_BUILD="$ROOT/build-switch"
-HOST_COMPILER="$HOST_BUILD/NESRecomp"
 
-echo "== Build native NESRecomp host compiler =="
-cmake -S "$ROOT/framework/recompiler" -B "$HOST_BUILD" -DCMAKE_BUILD_TYPE=Release
+echo "== Build native NESRecomp host compiler with $HOST_CC =="
+cmake -S "$ROOT/framework/recompiler" -B "$HOST_BUILD" \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER="$HOST_CC"
 cmake --build "$HOST_BUILD" --parallel "$JOBS"
-if [[ ! -x "$HOST_COMPILER" ]]; then
-    echo "Host compiler was not produced at $HOST_COMPILER" >&2
+
+if [[ -x "$HOST_BUILD/NESRecomp" ]]; then
+    HOST_COMPILER="$HOST_BUILD/NESRecomp"
+elif [[ -x "$HOST_BUILD/NESRecomp.exe" ]]; then
+    HOST_COMPILER="$HOST_BUILD/NESRecomp.exe"
+else
+    echo "Host compiler was not produced in $HOST_BUILD" >&2
     exit 1
 fi
 
-echo "== Configure ReccaNX using the supplied ROM =="
+echo "== Configure ReccaNX with the supplied ROM =="
 cmake -S "$ROOT" -B "$SWITCH_BUILD" \
-    -DCMAKE_TOOLCHAIN_FILE="$DEVKITPRO/cmake/Switch.cmake" \
+    -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" \
     -DCMAKE_BUILD_TYPE=Release \
     -DNESRECOMP_ROM="$ROM" \
     -DNESRECOMP_HOST_COMPILER="$HOST_COMPILER" \
