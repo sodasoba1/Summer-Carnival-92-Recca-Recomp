@@ -504,10 +504,12 @@ static void read_frame(CycInputFrame *f)
         padUpdate(&s_switch_pad);
         const u64 b = padGetButtons(&s_switch_pad);
 #define CYC_SWITCH_BUTTON(hid, sdl) do { if (b & (hid)) f->pad_buttons[0] |= 1u << (sdl); } while (0)
-        CYC_SWITCH_BUTTON(HidNpadButton_A, SDL_CONTROLLER_BUTTON_A);
-        CYC_SWITCH_BUTTON(HidNpadButton_B, SDL_CONTROLLER_BUTTON_B);
-        CYC_SWITCH_BUTTON(HidNpadButton_X, SDL_CONTROLLER_BUTTON_X);
-        CYC_SWITCH_BUTTON(HidNpadButton_Y, SDL_CONTROLLER_BUTTON_Y);
+        /* SDL's standard game-controller layout is positional: A=bottom, B=right,
+         * X=left, Y=top. Translate the Switch's labelled face buttons accordingly. */
+        CYC_SWITCH_BUTTON(HidNpadButton_B, SDL_CONTROLLER_BUTTON_A);
+        CYC_SWITCH_BUTTON(HidNpadButton_A, SDL_CONTROLLER_BUTTON_B);
+        CYC_SWITCH_BUTTON(HidNpadButton_Y, SDL_CONTROLLER_BUTTON_X);
+        CYC_SWITCH_BUTTON(HidNpadButton_X, SDL_CONTROLLER_BUTTON_Y);
         CYC_SWITCH_BUTTON(HidNpadButton_L, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
         CYC_SWITCH_BUTTON(HidNpadButton_R, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
         CYC_SWITCH_BUTTON(HidNpadButton_StickL, SDL_CONTROLLER_BUTTON_LEFTSTICK);
@@ -1410,6 +1412,9 @@ int cyc_sdl_main(const char *title_in, int scale)
     SDL_SetWindowTitle(s_win, title);
 
     while (s_running) {
+#ifdef __SWITCH__
+        if (!appletMainLoop()) { s_running = false; break; }
+#endif
         vpad_tick(s_frames_done);
         cyc_tcp_poll();
         tcp_tick();
