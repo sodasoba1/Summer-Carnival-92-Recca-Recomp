@@ -1659,7 +1659,7 @@ int cyc_sdl_main(const char *title_in, int scale)
     if (s_have_menu) cyc_ui_shutdown();
 #endif
     if (dev) SDL_CloseAudioDevice(dev);
-    for (int i = 0; i < s_pad_count; ++i) SDL_GameControllerClose(s_pads[i]);
+    for (int i = 0; i < s_pad_count; ++i) if (s_pads[i]) SDL_GameControllerClose(s_pads[i]);
     if (s_vpad_joy) SDL_JoystickClose(s_vpad_joy);
     SDL_DestroyTexture(s_tex);
     SDL_DestroyRenderer(s_ren);
