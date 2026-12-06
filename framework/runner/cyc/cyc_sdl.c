@@ -183,6 +183,11 @@ static void exe_path(char *out, size_t n, const char *name)
 int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk *saved_hle,
                       const char **saved_bios)
 {
+#ifdef __SWITCH__
+    /* switch-sdl2 is built with SDL_FILESYSTEM disabled; use the SD path directly. */
+    static const char switch_rom_path[] = "sdmc:/switch/ReccaNX/recca.nes";
+    if (rom_path && (!*rom_path || !**rom_path)) *rom_path = switch_rom_path;
+#endif
     s_extras = cyc_session_extras();
     if (!s_set_path[0]) snprintf(s_set_path, sizeof(s_set_path), "%s", cyc_settings_default_path());
     cyc_settings_default(&s_set);
@@ -445,7 +450,7 @@ static int  s_pad_count;
 
 static void open_pads(void)
 {
-    for (int i = 0; i < s_pad_count; ++i) SDL_GameControllerClose(s_pads[i]);
+    for (int i = 0; i < s_pad_count; ++i) if (s_pads[i]) SDL_GameControllerClose(s_pads[i]);
     s_pad_count = 0;
     for (int i = 0; i < SDL_NumJoysticks() && s_pad_count < CYC_INPUT_MAX_PADS; ++i) {
         if (!SDL_IsGameController(i)) continue;
@@ -477,6 +482,7 @@ static void read_frame(CycInputFrame *f)
             f->pad_axes[i][a] = SDL_GameControllerGetAxis(s_pads[i], (SDL_GameControllerAxis)a);
         f->pad_guid[i] = s_pad_guid[i];
     }
+
 }
 
 /* ---- --virtual-pad: an SDL virtual game controller on a schedule ---- */
@@ -1589,7 +1595,7 @@ int cyc_sdl_main(const char *title_in, int scale)
     if (s_have_menu) cyc_ui_shutdown();
 #endif
     if (dev) SDL_CloseAudioDevice(dev);
-    for (int i = 0; i < s_pad_count; ++i) SDL_GameControllerClose(s_pads[i]);
+    for (int i = 0; i < s_pad_count; ++i) if (s_pads[i]) SDL_GameControllerClose(s_pads[i]);
     if (s_vpad_joy) SDL_JoystickClose(s_vpad_joy);
     SDL_DestroyTexture(s_tex);
     SDL_DestroyRenderer(s_ren);

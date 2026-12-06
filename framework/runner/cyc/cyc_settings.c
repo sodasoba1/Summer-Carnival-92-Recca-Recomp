@@ -8,6 +8,8 @@
 #include <string.h>
 #ifdef _WIN32
 #include <windows.h>
+#elif defined(__SWITCH__)
+#include <SDL.h>
 #else
 #include <unistd.h>
 #endif
@@ -37,6 +39,10 @@ const char *cyc_settings_default_path(void)
 #ifdef _WIN32
     DWORD n = GetModuleFileNameA(NULL, dir, sizeof(dir));
     if (n == 0 || n >= sizeof(dir)) strcpy(dir, ".");
+#elif defined(__SWITCH__)
+    /* switch-sdl2 disables SDL_FILESYSTEM; use the known Homebrew SD path. */
+    snprintf(path, sizeof(path), "sdmc:/switch/ReccaNX/config.ini");
+    return path;
 #else
     ssize_t n = readlink("/proc/self/exe", dir, sizeof(dir) - 1);
     if (n > 0) dir[n] = 0; else strcpy(dir, ".");
