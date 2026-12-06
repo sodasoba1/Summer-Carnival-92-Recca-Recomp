@@ -47,16 +47,29 @@ No ReBirth reference repository may be modified at any stage.
 Implemented on `switch-port`:
 - Switch-specific NRO/NACP packaging in the top-level CMake project.
 - Cross-build handoff to a separately built native `NESRecomp` host compiler.
-- Switch SDL2 portlib include/link setup in the cycle host CMake.
-- Runtime ROM default at `recca.nes` beside the NRO, with explicit argv paths taking precedence.
-- Switch settings path beside the NRO.
-- Direct libnx Npad input mapped into the existing SDL controller input model.
-- Switch applet lifecycle polling.
+- Switch SDL2 portlib source integration in the cycle host CMake, with dependencies resolved from devkitPro's static SDL2 pkg-config metadata.
+- Runtime ROM default at `sdmc:/switch/ReccaNX/recca.nes`, with explicit argv paths taking precedence.
+- Switch settings path at `sdmc:/switch/ReccaNX/config.ini`; no reliance on SDL filesystem APIs, which devkitPro disables in its SDL2 build.
+- Controller input through SDL2's own Switch joystick backend (Joy-Con/Pro Controller), avoiding a second competing libnx HID initialization.
+- Applet lifecycle through SDL2's Switch video event pump, avoiding duplicate `appletMainLoop()` calls.
+- NRO/NACP packaging through the official devkitPro CMake helpers.
 - Local build script and ROM-free installation/build documentation.
 
 Not yet verified:
 - A full devkitA64 compile/link, because this session has no user-supplied Recca ROM for the mandatory configure-time code generation.
-- Runtime SDL2 renderer/audio, save writes, controller mapping and clean exit on actual Switch hardware.
+- Runtime SDL2 renderer/audio, save writes, controller mapping, suspend/resume and clean exit on actual Switch hardware.
 - Final NRO packaging/install test.
 
 The current changes are isolated to this repository's `switch-port` branch. The three ReBirth reference repositories remain read-only.
+
+## devkitPro integration review (2026-12-06)
+
+The first pass had a critical omission: the Switch branch of `nesrecomp_cyc_enable_sdl()` returned before adding `cyc_sdl.c`, `cyc_input.c`, `cyc_settings.c`, and `cyc_tcp.c`. It also linked SDL2 and graphics dependencies by guessed library names. Both were corrected.
+
+The Switch path now follows the current devkitPro model:
+- Official `Switch.cmake` / devkitA64 toolchain supplies the AArch64 ABI, libnx specs, PIC, section splitting, architecture tuning, and packaging helpers.
+- SDL2 is discovered with `aarch64-none-elf-pkg-config`; static SDL2 dependencies are taken from `sdl2.pc` instead of hand-maintained EGL/Mesa link lists.
+- The SDL2 source files are explicitly added to the game target.
+- SDL2's Switch backend already owns Joy-Con/Pro Controller HID setup and calls `appletMainLoop()` during event pumping. The earlier direct libnx pad initialization and duplicate applet loop were removed.
+- The devkitPro SDL2 package disables SDL filesystem support; ROM and settings paths are now explicit `sdmc:/switch/ReccaNX/` paths.
+- The host recompiler is built natively with devkitPro's cross CFLAGS/CPPFLAGS/LDFLAGS/LIBS removed from that stage.
