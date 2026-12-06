@@ -47,9 +47,6 @@
 #define SDL_MAIN_HANDLED
 #endif
 #include <SDL.h>
-#ifdef __SWITCH__
-#include <switch.h>
-#endif
 
 #include "cyc_core.h"
 #include "cyc_disk_action.h"
@@ -187,18 +184,9 @@ int cyc_sdl_prelaunch(const char **rom_path, const char *cli_bios, NesFdsHleAsk 
                       const char **saved_bios)
 {
 #ifdef __SWITCH__
-    /* Homebrew-menu launches normally have no ROM argument. Use the user's
-     * own ROM placed beside the NRO; an explicit argv path still takes priority. */
-    static char switch_rom_path[1024];
-    if (!rom_path || !*rom_path || !**rom_path) {
-        char *base = SDL_GetBasePath();
-        const char *dir = base && *base ? base : "sdmc:/switch/ReccaNX/";
-        size_t n = strlen(dir);
-        snprintf(switch_rom_path, sizeof(switch_rom_path), "%s%srecca.nes", dir,
-                 n && dir[n - 1] != '/' && dir[n - 1] != '\\' ? "/" : "");
-        if (base) SDL_free(base);
-        if (rom_path) *rom_path = switch_rom_path;
-    }
+    /* switch-sdl2 is built with SDL_FILESYSTEM disabled; use the SD path directly. */
+    static const char switch_rom_path[] = "sdmc:/switch/ReccaNX/recca.nes";
+    if (rom_path && (!*rom_path || !**rom_path)) *rom_path = switch_rom_path;
 #endif
     s_extras = cyc_session_extras();
     if (!s_set_path[0]) snprintf(s_set_path, sizeof(s_set_path), "%s", cyc_settings_default_path());
@@ -459,25 +447,9 @@ static bool ensure_texture(int w, int h)
 static SDL_GameController *s_pads[CYC_INPUT_MAX_PADS];
 static char s_pad_guid[CYC_INPUT_MAX_PADS][40];
 static int  s_pad_count;
-#ifdef __SWITCH__
-static PadState s_switch_pad;
-static bool s_switch_pad_ready;
-#endif
 
 static void open_pads(void)
 {
-#ifdef __SWITCH__
-    if (!s_switch_pad_ready) {
-        padConfigureInput(1, HidNpadStyleSet_NpadStandard);
-        padInitializeDefault(&s_switch_pad);
-        s_switch_pad_ready = true;
-    }
-    s_pad_count = 1;
-    snprintf(s_pad_guid[0], sizeof(s_pad_guid[0]), "switch-libnx");
-    printf("[cyc input] Switch controller input via libnx\n");
-    fflush(stdout);
-    return;
-#endif
     for (int i = 0; i < s_pad_count; ++i) if (s_pads[i]) SDL_GameControllerClose(s_pads[i]);
     s_pad_count = 0;
     for (int i = 0; i < SDL_NumJoysticks() && s_pad_count < CYC_INPUT_MAX_PADS; ++i) {
@@ -503,39 +475,6 @@ static void read_frame(CycInputFrame *f)
     f->keys = keys;
     f->key_count = SDL_NUM_SCANCODES;
     f->pad_count = s_pad_count;
-#ifdef __SWITCH__
-    if (s_pad_count > 0) {
-        padUpdate(&s_switch_pad);
-        const u64 b = padGetButtons(&s_switch_pad);
-#define CYC_SWITCH_BUTTON(hid, sdl) do { if (b & (hid)) f->pad_buttons[0] |= 1u << (sdl); } while (0)
-        /* SDL's standard game-controller layout is positional: A=bottom, B=right,
-         * X=left, Y=top. Translate the Switch's labelled face buttons accordingly. */
-        CYC_SWITCH_BUTTON(HidNpadButton_B, SDL_CONTROLLER_BUTTON_A);
-        CYC_SWITCH_BUTTON(HidNpadButton_A, SDL_CONTROLLER_BUTTON_B);
-        CYC_SWITCH_BUTTON(HidNpadButton_Y, SDL_CONTROLLER_BUTTON_X);
-        CYC_SWITCH_BUTTON(HidNpadButton_X, SDL_CONTROLLER_BUTTON_Y);
-        CYC_SWITCH_BUTTON(HidNpadButton_L, SDL_CONTROLLER_BUTTON_LEFTSHOULDER);
-        CYC_SWITCH_BUTTON(HidNpadButton_R, SDL_CONTROLLER_BUTTON_RIGHTSHOULDER);
-        CYC_SWITCH_BUTTON(HidNpadButton_StickL, SDL_CONTROLLER_BUTTON_LEFTSTICK);
-        CYC_SWITCH_BUTTON(HidNpadButton_StickR, SDL_CONTROLLER_BUTTON_RIGHTSTICK);
-        CYC_SWITCH_BUTTON(HidNpadButton_Up, SDL_CONTROLLER_BUTTON_DPAD_UP);
-        CYC_SWITCH_BUTTON(HidNpadButton_Down, SDL_CONTROLLER_BUTTON_DPAD_DOWN);
-        CYC_SWITCH_BUTTON(HidNpadButton_Left, SDL_CONTROLLER_BUTTON_DPAD_LEFT);
-        CYC_SWITCH_BUTTON(HidNpadButton_Right, SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
-        CYC_SWITCH_BUTTON(HidNpadButton_Plus, SDL_CONTROLLER_BUTTON_START);
-        CYC_SWITCH_BUTTON(HidNpadButton_Minus, SDL_CONTROLLER_BUTTON_BACK);
-#undef CYC_SWITCH_BUTTON
-        HidAnalogStickState left = padGetStickPos(&s_switch_pad, 0);
-        HidAnalogStickState right = padGetStickPos(&s_switch_pad, 1);
-        f->pad_axes[0][SDL_CONTROLLER_AXIS_LEFTX] = (Sint16)left.x;
-        f->pad_axes[0][SDL_CONTROLLER_AXIS_LEFTY] = (Sint16)-left.y;
-        f->pad_axes[0][SDL_CONTROLLER_AXIS_RIGHTX] = (Sint16)right.x;
-        f->pad_axes[0][SDL_CONTROLLER_AXIS_RIGHTY] = (Sint16)-right.y;
-        f->pad_axes[0][SDL_CONTROLLER_AXIS_TRIGGERLEFT] = (b & HidNpadButton_ZL) ? 32767 : 0;
-        f->pad_axes[0][SDL_CONTROLLER_AXIS_TRIGGERRIGHT] = (b & HidNpadButton_ZR) ? 32767 : 0;
-        f->pad_guid[0] = s_pad_guid[0];
-    }
-#else
     for (int i = 0; i < s_pad_count; ++i) {
         for (int b = 0; b < SDL_CONTROLLER_BUTTON_MAX; ++b)
             if (SDL_GameControllerGetButton(s_pads[i], (SDL_GameControllerButton)b)) f->pad_buttons[i] |= 1u << b;
@@ -543,7 +482,7 @@ static void read_frame(CycInputFrame *f)
             f->pad_axes[i][a] = SDL_GameControllerGetAxis(s_pads[i], (SDL_GameControllerAxis)a);
         f->pad_guid[i] = s_pad_guid[i];
     }
-#endif
+
 }
 
 /* ---- --virtual-pad: an SDL virtual game controller on a schedule ---- */
@@ -1416,9 +1355,6 @@ int cyc_sdl_main(const char *title_in, int scale)
     SDL_SetWindowTitle(s_win, title);
 
     while (s_running) {
-#ifdef __SWITCH__
-        if (!appletMainLoop()) { s_running = false; break; }
-#endif
         vpad_tick(s_frames_done);
         cyc_tcp_poll();
         tcp_tick();
