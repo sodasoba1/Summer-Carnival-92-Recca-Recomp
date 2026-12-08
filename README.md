@@ -1,3 +1,5 @@
+# WIP NOT RUNNING FAST ENOUGH
+
 # ReccaNX — Summer Carnival '92: Recca for Nintendo Switch
 
 A Nintendo Switch homebrew port of the cycle-based NES recompilation of Summer Carnival '92: Recca (Japan, Naxat Soft, 1992), built with NESRecomp.
