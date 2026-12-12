@@ -44,6 +44,7 @@ Implemented:
 - Switch-only top-level CMake target and NRO/NACP packaging.
 - Native host compiler separated from devkitA64 cross-build.
 - SDL2 Switch host source integration and static pkg-config dependencies.
+- Optional deko3d presentation: the GPU scales and presents the picture on a swapchain quad, SDL keeps input and audio. Falls back to SDL video when deko3d or uam is missing (docs/DEKO3D.md).
 - ROM default at sdmc:/switch/ReccaNX/recca.nes.
 - Settings path at sdmc:/switch/ReccaNX/config.ini.
 - Controller and applet lifecycle delegated to SDL2's Switch backend.
@@ -52,6 +53,7 @@ Implemented:
 Not verified:
 - Full devkitA64 compile/link and NRO packaging.
 - Renderer, audio, controller mapping, save writes, suspend/resume, and clean exit on Switch hardware.
+- The deko3d video path (written without a Switch): shader compile, picture orientation and colours, scaling, dock/undock, and its gain over SDL video.
 
 ## devkitPro notes
 

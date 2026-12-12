@@ -64,6 +64,7 @@
 #include "cyc_run.h"
 #include "cyc_session.h"
 #include "cyc_settings.h"
+#include "cyc_sprites.h"
 #ifdef NESRECOMP_CYCLE_HDPACK
 #include "cyc_hdpack.h"
 #endif
@@ -79,6 +80,10 @@
 #ifdef CYC_WITH_RECOMP_UI
 #include "cyc_ui.h"
 #include "recomp_runtime_ui.h"
+#endif
+#ifdef RECCA_DEKO3D
+#include "cyc_deko3d.h"
+#include <switch.h>
 #endif
 
 #include <stdio.h>
@@ -256,6 +261,10 @@ bool cyc_sdl_error_box(const char *title, const char *text)
 
 static SDL_Window   *s_win;
 static SDL_Renderer *s_ren;
+#ifdef RECCA_DEKO3D
+/* deko3d owns the display; SDL supplies input and audio only. */
+static bool          s_dk;
+#endif
 static SDL_Texture  *s_tex;
 static int           s_tex_w, s_tex_h;
 static bool          s_bar;          /* dev builds: the drive bar */
@@ -270,6 +279,13 @@ static bool s_vsync_supported, s_vsync_active;
 
 static bool renderer_vsync(bool enabled)
 {
+#ifdef RECCA_DEKO3D
+    if (s_dk) {
+        cyc_deko3d_set_vsync(enabled);
+        s_vsync_active = enabled;
+        return true;
+    }
+#endif
     if (enabled == s_vsync_active) return true;
 #if SDL_VERSION_ATLEAST(2, 0, 18)
     if (s_vsync_supported && SDL_RenderSetVSync(s_ren, enabled ? 1 : 0) == 0) {
@@ -308,6 +324,9 @@ static bool create_renderer(void)
  * ignore it; GetRendererInfo reports what it honored). */
 static bool renderer_synced(void)
 {
+#ifdef RECCA_DEKO3D
+    if (s_dk) return s_vsync_active;
+#endif
     SDL_RendererInfo info;
     return s_ren && SDL_GetRendererInfo(s_ren, &info) == 0 && (info.flags & SDL_RENDERER_PRESENTVSYNC) != 0;
 }
@@ -405,6 +424,7 @@ static int logical_h(void) { return s_tex_h + (s_bar ? BAR_ROWS : 0); }
 
 static void apply_picture_scale(void)
 {
+    if (!s_ren) return;
     int ow = 0, oh = 0;
     SDL_GetRendererOutputSize(s_ren, &ow, &oh);
     /* Integer scaling cannot fit a picture larger than the drawable. SDL2's
@@ -431,6 +451,7 @@ static void apply_settings(void)
 
 static bool ensure_texture(int w, int h)
 {
+    if (!s_ren) return false;
     if (s_tex && w == s_tex_w && h == s_tex_h) return true;
     if (s_tex) SDL_DestroyTexture(s_tex);
     s_tex = SDL_CreateTexture(s_ren, SDL_PIXELFORMAT_ARGB8888, SDL_TEXTUREACCESS_STREAMING, w, h);
@@ -1119,6 +1140,7 @@ static bool dev_key(SDL_Scancode sc)
 
 static void present_shot(long frame)
 {
+    if (!s_ren) return;
     int w = 0, h = 0;
     SDL_GetRendererOutputSize(s_ren, &w, &h);
     uint32_t *px = (uint32_t *)malloc((size_t)w * (size_t)h * 4);
@@ -1133,11 +1155,39 @@ static void present_shot(long frame)
     free(px);
 }
 
+#ifdef RECCA_DEKO3D
+/* The Zapper's crosshair in a copy of the picture: the deko3d path has no SDL
+ * renderer to draw it on, so it goes into the picture that is presented. */
+static const uint32_t *crosshair_picture(const uint32_t *pic, int w, int h, int x, int y)
+{
+    static uint32_t *copy;
+    static size_t copy_len;
+    size_t need = (size_t)w * (size_t)h;
+    if (need > copy_len) {
+        free(copy);
+        copy = (uint32_t *)malloc(need * 4);
+        copy_len = copy ? need : 0;
+    }
+    if (!copy) return pic;
+    memcpy(copy, pic, need * 4);
+    for (int pass = 0; pass < 2; ++pass) {
+        int arm = pass ? 4 : 5;                 /* black outline, then white arms */
+        uint32_t colour = pass ? 0xFFFFFFFFu : 0xFF000000u;
+        for (int i = -arm; i <= arm; ++i) {
+            int px[2] = { x + i, x }, py[2] = { y, y + i };
+            for (int k = 0; k < 2; ++k)
+                if (px[k] >= 0 && px[k] < w && py[k] >= 0 && py[k] < h)
+                    copy[(size_t)py[k] * (size_t)w + (size_t)px[k]] = colour;
+        }
+    }
+    return copy;
+}
+#endif
+
 static void show(bool loading, const char *toast_title, const char *toast_body)
 {
     int w, h;
     const uint32_t *pic = picture(&w, &h);
-    if (!ensure_texture(w, h)) return;
 #ifndef CYC_WITH_RECOMP_UI
     /* no runtime UI: the toast goes into a copy of the picture */
     static uint32_t *copy;
@@ -1155,6 +1205,22 @@ static void show(bool loading, const char *toast_title, const char *toast_body)
     (void)toast_title;
     (void)toast_body;
 #endif
+#ifdef RECCA_DEKO3D
+    /* deko3d uploads the picture and scales it on the GPU; there is no SDL
+     * texture, window or renderer to draw into. */
+    if (s_dk) {
+        CycZapperState gun;
+        cyc_zapper_state(&gun);
+        int aim_x = -1, aim_y = -1;
+        if (gun.port && !s_zapper_override) aim_x = s_aim_x, aim_y = s_aim_y;
+        else if (gun.port && gun.x >= 0) aim_x = gun.x + picture_native_origin(w), aim_y = gun.y;
+        if (gun.port && s_set.zapper_crosshair && aim_x >= 0 && aim_x < w)
+            pic = crosshair_picture(pic, w, h, aim_x, aim_y);
+        cyc_deko3d_present(pic, w, h);
+        return;
+    }
+#endif
+    if (!ensure_texture(w, h)) return;
     SDL_UpdateTexture(s_tex, NULL, pic, w * 4);
     SDL_SetRenderDrawColor(s_ren, 0, 0, 0, 255);
     SDL_RenderClear(s_ren);
@@ -1275,14 +1341,45 @@ int cyc_sdl_main(const char *title_in, int scale)
     char *dot = strrchr(title, '.');
     if (dot && dot != title && base != title_in) *dot = 0;
     SDL_SetMainReady();
+    if (!s_set_path[0]) cyc_settings_default(&s_set);   /* prelaunch did not run */
+    /* config.ini [Display] RemoveSpriteLimit: the sprites the console's
+     * eight-per-line limit drops (cyc_sprites.h). */
+    cyc_sprites_set_remove_limit(s_set.remove_sprite_limit != 0);
+    if (s_set.remove_sprite_limit)
+        fprintf(stderr, "video: drawing the sprites past the console's eight-per-line limit\n");
     /* A hidden window never has the keyboard focus, and SDL drops controller
      * input for an unfocused application unless told otherwise. */
     if (s_hidden) SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
-    if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_AUDIO) != 0) {
+#ifdef RECCA_DEKO3D
+#if !defined(CYC_WITH_RECOMP_UI)
+    /* Try deko3d first: it presents on the GPU, and SDL then keeps only input
+     * and audio, so it must not open a window (the two would fight over the
+     * console's display). Builds with the SDL-drawn runtime menu keep SDL
+     * video; headless runs keep it too, and so does config.ini
+     * [Display] ForceSdlVideo, which needs no new build. */
+    if (s_set.force_sdl_video) {
+        fprintf(stderr, "video: SDL path forced by config.ini (ForceSdlVideo = 1)\n");
+    } else if (!s_hidden) {
+        int pw = 0, ph = 0;
+        picture(&pw, &ph);
+        s_dk = cyc_deko3d_init(pw, ph) != 0;
+        if (!s_dk) fprintf(stderr, "video: deko3d did not start; keeping SDL video\n");
+    }
+#endif
+#endif
+    Uint32 sdl_flags = SDL_INIT_GAMECONTROLLER | SDL_INIT_JOYSTICK | SDL_INIT_AUDIO;
+#ifdef RECCA_DEKO3D
+    if (!s_dk) sdl_flags |= SDL_INIT_VIDEO;
+#else
+    sdl_flags |= SDL_INIT_VIDEO;
+#endif
+    if (SDL_Init(sdl_flags) != 0) {
         fprintf(stderr, "SDL_Init: %s\n", SDL_GetError());
+#ifdef RECCA_DEKO3D
+        cyc_deko3d_shutdown();
+#endif
         return 1;
     }
-    if (!s_set_path[0]) cyc_settings_default(&s_set);   /* prelaunch did not run */
     if (scale > 0) s_set.window_scale = scale;
     s_fds = cyc_is_fds();
 #ifdef CYC_DEV_UI
@@ -1292,22 +1389,39 @@ int cyc_sdl_main(const char *title_in, int scale)
     picture(&w, &h);
     s_tex_w = w;
     s_tex_h = h;
-    s_win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w * s_set.window_scale,
-                             logical_h() * s_set.window_scale,
-                             SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (s_hidden ? SDL_WINDOW_HIDDEN : 0));
-    s_ren = NULL;
-    if (!create_renderer() || !ensure_texture(w, h)) {
-        fprintf(stderr, "SDL window: %s\n", SDL_GetError());
-        SDL_Quit();
-        return 1;
+#ifdef RECCA_DEKO3D
+    if (s_dk) {
+        cyc_deko3d_set_linear_filter(s_set.linear_filter);
+        cyc_deko3d_set_integer_scale(s_set.integer_scale);
+        cyc_deko3d_set_vsync(s_set.vsync && !s_uncapped);
+        s_vsync_active = s_set.vsync && !s_uncapped;
+    } else
+#endif
+    {
+        s_win = SDL_CreateWindow(title, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED, w * s_set.window_scale,
+                                 logical_h() * s_set.window_scale,
+                                 SDL_WINDOW_RESIZABLE | SDL_WINDOW_ALLOW_HIGHDPI | (s_hidden ? SDL_WINDOW_HIDDEN : 0));
+        s_ren = NULL;
+        if (!create_renderer() || !ensure_texture(w, h)) {
+            fprintf(stderr, "SDL window: %s\n", SDL_GetError());
+            SDL_Quit();
+            return 1;
+        }
+        if (s_set.vsync)
+            fprintf(stderr, "vsync %s\n", s_vsync_supported ? "available: disabled while fast-forwarding or uncapped"
+                                                          : "unavailable: presenting without synchronization");
     }
-    if (s_set.vsync)
-        fprintf(stderr, "vsync %s\n", s_vsync_supported ? "available: disabled while fast-forwarding or uncapped"
-                                                      : "unavailable: presenting without synchronization");
     apply_settings();
     /* From here a width request waits for the frame boundary; Fit follows
      * the drawable from the first frame. */
     cyc_video_window_ready();
+#ifdef RECCA_DEKO3D
+    if (s_dk) {
+        int ow = 0, oh = 0;
+        cyc_deko3d_screen_size(&ow, &oh);
+        cyc_video_window_resized(ow, oh);
+    } else
+#endif
     {
         int ow = 0, oh = 0;
         SDL_GetRendererOutputSize(s_ren, &ow, &oh);
@@ -1352,9 +1466,13 @@ int cyc_sdl_main(const char *title_in, int scale)
     bool prev[CYC_SC_COUNT] = { false };
     bool hold_input = false;     /* after the menu closes: until every key is up */
     bool was_open = false;
-    SDL_SetWindowTitle(s_win, title);
+    if (s_win) SDL_SetWindowTitle(s_win, title);
 
     while (s_running) {
+#ifdef RECCA_DEKO3D
+        /* Without SDL video nothing pumps the console's applet loop. */
+        if (s_dk && !appletMainLoop()) break;
+#endif
         vpad_tick(s_frames_done);
         cyc_tcp_poll();
         tcp_tick();
@@ -1380,7 +1498,7 @@ int cyc_sdl_main(const char *title_in, int scale)
                 cyc_session_event(&ev, player);
             }
             if (ev.type == SDL_QUIT) s_running = false;
-            else if (ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
+            else if (s_ren && ev.type == SDL_WINDOWEVENT && ev.window.event == SDL_WINDOWEVENT_SIZE_CHANGED) {
                 int ow = 0, oh = 0;
                 SDL_GetRendererOutputSize(s_ren, &ow, &oh);
                 apply_picture_scale();
@@ -1540,6 +1658,10 @@ int cyc_sdl_main(const char *title_in, int scale)
             (!loading || tnow - shown >= frame_ticks)) {
             show(loading, toast_title, toast_body);
             if (s_present_out && s_present_every > 0 && loops % s_present_every == 0) present_shot(s_frames_done);
+#ifdef RECCA_DEKO3D
+            /* deko3d presented inside show(); there is no SDL renderer. */
+            if (!s_dk)
+#endif
             SDL_RenderPresent(s_ren);
             shown = SDL_GetPerformanceCounter();
             /* the one point a new width applies: after this present, before the next picture */
@@ -1597,6 +1719,9 @@ int cyc_sdl_main(const char *title_in, int scale)
     if (dev) SDL_CloseAudioDevice(dev);
     for (int i = 0; i < s_pad_count; ++i) if (s_pads[i]) SDL_GameControllerClose(s_pads[i]);
     if (s_vpad_joy) SDL_JoystickClose(s_vpad_joy);
+#ifdef RECCA_DEKO3D
+    cyc_deko3d_shutdown();
+#endif
     SDL_DestroyTexture(s_tex);
     SDL_DestroyRenderer(s_ren);
     SDL_DestroyWindow(s_win);

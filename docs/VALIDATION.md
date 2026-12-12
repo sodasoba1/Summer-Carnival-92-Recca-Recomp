@@ -28,6 +28,9 @@ A successful devkitA64 compile/link has not yet been recorded. Source-level conf
 - [ ] Homebrew Menu launch in handheld mode.
 - [ ] Homebrew Menu launch while docked.
 - [ ] Correct video output, scaling, and frame pacing.
+- [ ] deko3d path: clean build with deko3d and uam, no fallback message.
+- [ ] deko3d path: picture orientation, colours, letterboxing, filtering, vsync, dock/undock.
+- [ ] deko3d path: `--uncapped` benchmark is faster than the SDL video build.
 - [ ] Audio output, latency, and stability.
 - [ ] Joy-Con handheld input.
 - [ ] Detached Joy-Con and Pro Controller input.

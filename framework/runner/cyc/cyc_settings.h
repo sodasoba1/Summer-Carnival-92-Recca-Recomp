@@ -7,6 +7,10 @@
  * LinearFilter; [Audio] Volume; [Input] PlayerNSource / PlayerNDevice /
  * PlayerNDeadzone; [Launcher] SkipLauncher). The cycle host adds:
  *
+ *   [Display]  ForceSdlVideo (1 shows the picture through SDL, not deko3d, so
+ *              a player can fall back without a new build) and
+ *              RemoveSpriteLimit (1 draws the sprites past the console's
+ *              eight-per-line limit; the machine is unchanged)
  *   [Audio]    Enabled
  *   [FDS]      one key per HLE axis (common/nes_fds_hle.h nes_fds_hle_axes():
  *              AutoSwap, FastLoad, ...): on, off or default (game.toml decides);
@@ -36,6 +40,8 @@ typedef struct CycSettings {
     int  integer_scale;     /* bool */
     int  linear_filter;     /* bool */
     int  vsync;             /* bool: sync presents to the display refresh */
+    int  force_sdl_video;   /* bool: present through SDL, not deko3d */
+    int  remove_sprite_limit; /* bool: draw sprites past the 8-per-line limit */
     int  audio_enabled;     /* bool */
     int  volume;            /* 0..100 */
     int  skip_launcher;     /* bool */
