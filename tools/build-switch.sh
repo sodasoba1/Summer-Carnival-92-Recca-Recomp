@@ -23,6 +23,15 @@ for tool in cmake "$DEVKITPRO/tools/bin/elf2nro" "$DEVKITPRO/tools/bin/nacptool"
     fi
 done
 
+# deko3d video is optional: CMake falls back to SDL video when either part is
+# missing (dkp-pacman -S deko3d uam).
+if [[ ! -x "$DEVKITPRO/tools/bin/uam" ]] && ! command -v uam >/dev/null 2>&1; then
+    echo "note: uam not found; building without deko3d video (install uam)" >&2
+fi
+if [[ ! -f "$DEVKITPRO/libnx/lib/libdeko3d.a" ]]; then
+    echo "note: deko3d not found; building without deko3d video (install deko3d)" >&2
+fi
+
 # The generator is a host executable. devkitPro shell setup may export CC to
 # aarch64-none-elf-gcc, so choose an explicit native compiler for this stage.
 HOST_CC="${HOST_CC:-}"
@@ -65,6 +74,7 @@ cmake -S "$ROOT" -B "$SWITCH_BUILD" \
     -DCMAKE_BUILD_TYPE=Release \
     -DNESRECOMP_ROM="$ROM" \
     -DNESRECOMP_HOST_COMPILER="$HOST_COMPILER" \
+    -DRECCA_DEKO3D="${RECCA_DEKO3D:-ON}" \
     -DNRO_NAME="ReccaNX" \
     -DNRO_AUTHOR="SodaSoba1" \
     -DNRO_VERSION="${NRO_VERSION:-0.1-nx}"

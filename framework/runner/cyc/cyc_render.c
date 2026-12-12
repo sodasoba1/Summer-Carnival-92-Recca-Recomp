@@ -1,6 +1,7 @@
 /* cyc_render.c - a game's compositor and its helpers; see cyc_render.h. */
 #include "cyc_render.h"
 
+#include "cyc_sprites.h"
 #include "cyc_video.h"
 #include "hw_internal.h"
 
@@ -160,6 +161,13 @@ void cyc_render_sprites(uint32_t *out, int width, int height, int native_x0, con
 
 /* ---- presenting ---- */
 
+/* The machine's picture as the window shows it: the frame, plus the sprites
+ * the eight-per-line limit dropped when config.ini asks for them. */
+static const uint32_t *native_picture(void)
+{
+    return cyc_sprites_overlay(cyc_frame_argb());
+}
+
 const uint32_t *cyc_render_present(int *width, int *height)
 {
     int w = cyc_video_width();
@@ -171,11 +179,11 @@ const uint32_t *cyc_render_present(int *width, int *height)
             s_composed_generation = s_generation;
             s_composed_width = 256;
         }
-        return cyc_frame_argb();
+        return native_picture();
     }
     *width = w;
     if (s_composed_generation == s_generation && s_composed_width == w) return s_canvas;
-    const uint32_t *native = cyc_frame_argb();
+    const uint32_t *native = native_picture();
     int x0 = (w - 256) / 2;
     for (int i = 0; i < w * 240; ++i) s_canvas[i] = 0xFF000000u;
     s_origin_requested = false;

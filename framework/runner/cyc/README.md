@@ -1175,6 +1175,13 @@ keeps the bindings (`[Keyboard.PlayerN]`, `[Gamepad.PlayerN]`,
 `lefttrigger+`, `back+start` chords), the display and audio settings and the
 FDS HLE choices. Headless runs never read it.
 
+Two `[Display]` keys belong to the picture only. `ForceSdlVideo` presents
+through SDL instead of deko3d, so a player can compare the two paths on the
+console without a new build. `RemoveSpriteLimit` (`cyc_sprites.h`) draws the
+sprites the console's eight-per-line limit drops, behind the eight and in front
+of the background, into the presented picture; the machine is unchanged, so
+hashes, saves and the accuracy tests see the same console either way.
+
 **Disk** (`cyc_disk_action.h`): the first press shows a toast with the drive's
 state (disk and side, motor, disk save) and the binding; each press while the
 toast is up turns the disk: eject, the drive empty for 30 frames, the next
